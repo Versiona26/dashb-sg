@@ -34,6 +34,21 @@
   --sidebar-w: 220px;
 }
 
+/* ── LIGHT MODE ── */
+body.light {
+  --bg:       #F0EDE8;
+  --surface:  #E8E4DE;
+  --card:     #F5F2EC;
+  --border:   rgba(0,0,0,0.07);
+  --border2:  rgba(0,0,0,0.12);
+  --white:    #1A1A18;
+  --silver:   #4A4A48;
+  --muted:    #88887E;
+  --red-dim:  rgba(168,33,50,0.07);
+  --green-dim:rgba(44,110,73,0.09);
+  --amber-dim:rgba(146,97,10,0.09);
+}
+
 html, body { height: 100%; }
 body {
   background: var(--bg);
@@ -42,7 +57,43 @@ body {
   font-size: 13px;
   -webkit-font-smoothing: antialiased;
   overflow: hidden;
+  transition: background 0.25s, color 0.25s;
 }
+
+/* ── THEME TOGGLE ── */
+.theme-toggle {
+  width: 50px; height: 26px;
+  background: rgba(255,255,255,0.06);
+  border: 0.5px solid var(--border2);
+  border-radius: 13px;
+  position: relative; cursor: pointer;
+  flex-shrink: 0; display: flex; align-items: center;
+  transition: background 0.25s;
+  padding: 0;
+}
+.theme-toggle:hover { background: rgba(255,255,255,0.1); }
+body.light .theme-toggle { background: rgba(0,0,0,0.08); }
+body.light .theme-toggle:hover { background: rgba(0,0,0,0.13); }
+
+.theme-knob {
+  width: 20px; height: 20px; border-radius: 50%;
+  background: var(--red);
+  position: absolute; left: 3px;
+  transition: transform 0.25s cubic-bezier(.4,0,.2,1);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 10px; pointer-events: none;
+}
+body.light .theme-knob { transform: translateX(24px); }
+
+.theme-label-dark,
+.theme-label-light {
+  position: absolute; font-size: 8px; color: var(--muted);
+  pointer-events: none; transition: opacity 0.2s;
+}
+.theme-label-dark  { right: 7px; }
+.theme-label-light { left: 7px; opacity: 0; }
+body.light .theme-label-dark  { opacity: 0; }
+body.light .theme-label-light { opacity: 1; }
 
 /* ═══════════════════════════════════════
    LAYOUT
@@ -490,6 +541,11 @@ body {
     </div>
     <div class="pulse-dot" title="Conectado a Apps Script"></div>
     <span class="topbar-sub" id="lastUpdate">Cargando...</span>
+    <button class="theme-toggle" onclick="toggleTheme()" title="Cambiar modo claro/oscuro">
+      <div class="theme-knob">◐</div>
+      <span class="theme-label-dark">☾</span>
+      <span class="theme-label-light">☀</span>
+    </button>
     <button class="topbar-btn ghost" onclick="loadLeads()">↺ Actualizar</button>
     <a href="https://landing-sg.netlify.app" target="_blank" class="topbar-btn ghost">↗ Landing</a>
     <a href="https://form-sg.netlify.app" target="_blank" class="topbar-btn ghost">↗ Form</a>
@@ -1071,6 +1127,19 @@ function clearNotionEmbed() {
 // ══════════════════════════════════
 // INIT
 // ══════════════════════════════════
+// ══════════════════════════════════
+// THEME TOGGLE
+// ══════════════════════════════════
+function toggleTheme() {
+  const isLight = document.body.classList.toggle('light');
+  localStorage.setItem('vhTheme', isLight ? 'light' : 'dark');
+}
+
+// Restore saved theme
+if (localStorage.getItem('vhTheme') === 'light') {
+  document.body.classList.add('light');
+}
+
 loadLeads();
 // Auto-refresh cada 3 minutos
 setInterval(loadLeads, 3 * 60 * 1000);
