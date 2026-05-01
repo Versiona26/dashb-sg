@@ -489,9 +489,17 @@ body.light .theme-label-light { opacity: 1; }
 
   <div class="sidebar-section">
     <div class="sidebar-section-title">Vistas</div>
-    <button class="nav-btn active" onclick="switchView('leads',this)">
-      <span class="nb-icon">◈</span> Leads
+    <button class="nav-btn active" onclick="switchView('todos',this)">
+      <span class="nb-icon">◈</span> Todos los leads
       <span class="nb-badge" id="sbLeadCount">—</span>
+    </button>
+    <button class="nav-btn" onclick="switchView('landing',this)">
+      <span class="nb-icon">⚡</span> Landing
+      <span class="nb-badge amber" id="sbRapidoCount">—</span>
+    </button>
+    <button class="nav-btn" onclick="switchView('intake',this)">
+      <span class="nb-icon">◉</span> Intake
+      <span class="nb-badge green" id="sbIntakeCount">—</span>
     </button>
     <button class="nav-btn" onclick="switchView('proyecto',this)">
       <span class="nb-icon">◉</span> Proyecto
@@ -556,7 +564,7 @@ body.light .theme-label-light { opacity: 1; }
   <div class="content">
 
     <!-- ══ VIEW: LEADS ══ -->
-    <div class="view active" id="view-leads">
+    <div class="view active" id="view-todos">
 
       <!-- KPIs -->
       <div class="kpi-row">
@@ -599,6 +607,74 @@ body.light .theme-label-light { opacity: 1; }
           <div class="sm-icon">◌</div>
           Cargando leads desde Google Sheets...
         </div>
+      </div>
+    </div>
+
+    <!-- ══ VIEW: LANDING (form rápido) ══ -->
+    <div class="view" id="view-landing">
+      <div class="kpi-row">
+        <div class="kpi blue">
+          <div class="kpi-label">Leads landing</div>
+          <div class="kpi-value" id="kpiRapidoTotal">—</div>
+          <div class="kpi-sub">form corto</div>
+        </div>
+        <div class="kpi green">
+          <div class="kpi-label">Con WhatsApp</div>
+          <div class="kpi-value" id="kpiRapidoWA">—</div>
+          <div class="kpi-sub">tienen teléfono</div>
+        </div>
+        <div class="kpi amber">
+          <div class="kpi-label">Esta semana</div>
+          <div class="kpi-value" id="kpiRapidoSemana">—</div>
+          <div class="kpi-sub">últimos 7 días</div>
+        </div>
+        <div class="kpi red">
+          <div class="kpi-label">Sin contactar</div>
+          <div class="kpi-value" id="kpiRapidoPend">—</div>
+          <div class="kpi-sub">pendientes</div>
+        </div>
+      </div>
+      <div class="filters">
+        <input class="search-box" type="text" id="searchLanding" placeholder="Buscar nombre, email, etapa..." oninput="renderLanding()" style="width:280px;margin-left:0;">
+      </div>
+      <div id="landingList">
+        <div class="state-msg"><div class="sm-icon">◌</div>Cargando leads landing...</div>
+      </div>
+    </div>
+
+    <!-- ══ VIEW: INTAKE (form 5 pasos) ══ -->
+    <div class="view" id="view-intake">
+      <div class="kpi-row">
+        <div class="kpi blue">
+          <div class="kpi-label">Intakes completos</div>
+          <div class="kpi-value" id="kpiIntakeTotal">—</div>
+          <div class="kpi-sub">perfil completo</div>
+        </div>
+        <div class="kpi green">
+          <div class="kpi-label">Score A</div>
+          <div class="kpi-value" id="kpiIntakeA">—</div>
+          <div class="kpi-sub">≥ 70 pts · llamar hoy</div>
+        </div>
+        <div class="kpi amber">
+          <div class="kpi-label">Score B</div>
+          <div class="kpi-value" id="kpiIntakeB">—</div>
+          <div class="kpi-sub">45–69 pts · nurturing</div>
+        </div>
+        <div class="kpi red">
+          <div class="kpi-label">Promedio score</div>
+          <div class="kpi-value" id="kpiIntakeAvg">—</div>
+          <div class="kpi-sub">/ 100 pts</div>
+        </div>
+      </div>
+      <div class="filters">
+        <button class="filter-btn active" id="intakeFilterAll" onclick="setIntakeFilter('todos',this)">Todos</button>
+        <button class="filter-btn" onclick="setIntakeFilter('A',this)">🟢 A · Llamar</button>
+        <button class="filter-btn" onclick="setIntakeFilter('B',this)">🟡 B · Nutrir</button>
+        <button class="filter-btn" onclick="setIntakeFilter('C',this)">🔴 C · Descartar</button>
+        <input class="search-box" type="text" id="searchIntake" placeholder="Buscar nombre, email..." oninput="renderIntake()">
+      </div>
+      <div id="intakeList">
+        <div class="state-msg"><div class="sm-icon">◌</div>Cargando intakes...</div>
       </div>
     </div>
 
@@ -885,8 +961,11 @@ const APPS_URL = 'https://script.google.com/macros/s/AKfycbwxMKtRA7GRT8C-gg7V4pi
 // ══════════════════════════════════
 // STATE
 // ══════════════════════════════════
-let allLeads   = [];
+let allLeads     = [];
+let rapidos      = [];
+let calificados  = [];
 let activeFilter = 'todos';
+let intakeFilter = 'todos';
 
 // ══════════════════════════════════
 // VIEW SWITCH
@@ -896,7 +975,14 @@ function switchView(id, btn) {
   document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
   document.getElementById('view-' + id).classList.add('active');
   btn.classList.add('active');
-  const titles = { leads:'Leads · SG Arquitectura', proyecto:'Proyecto · Estado general', integraciones:'Integraciones', recursos:'Recursos del proyecto' };
+  const titles = {
+    todos:   'Todos los leads · SG Arquitectura',
+    landing: 'Landing · Leads rápidos (form corto)',
+    intake:  'Intake · Leads calificados (5 pasos)',
+    proyecto:'Proyecto · Estado general',
+    integraciones:'Integraciones',
+    recursos:'Recursos del proyecto'
+  };
   document.getElementById('topbarTitle').textContent = titles[id] || id;
 }
 
@@ -904,7 +990,9 @@ function switchView(id, btn) {
 // LOAD LEADS — JSONP
 // ══════════════════════════════════
 function loadLeads() {
-  document.getElementById('leadList').innerHTML = '<div class="state-msg"><div class="sm-icon">◌</div>Cargando desde Google Sheets...</div>';
+  document.getElementById('leadList').innerHTML   = '<div class="state-msg"><div class="sm-icon">◌</div>Cargando desde Google Sheets...</div>';
+  if (document.getElementById('landingList')) document.getElementById('landingList').innerHTML = '<div class="state-msg"><div class="sm-icon">◌</div>Cargando leads landing...</div>';
+  if (document.getElementById('intakeList'))  document.getElementById('intakeList').innerHTML  = '<div class="state-msg"><div class="sm-icon">◌</div>Cargando intakes...</div>';
   document.getElementById('lastUpdate').textContent = 'Actualizando...';
 
   const cbName = '_vhCb_' + Date.now();
@@ -930,10 +1018,20 @@ function loadLeads() {
       return;
     }
 
-    allLeads = data.prospects;
+    allLeads    = data.prospects;
+    rapidos     = allLeads.filter(p => (p.tipo_lead||'').toLowerCase().includes('rapido')
+                                    || !(p.tipo_lead||'').toLowerCase().includes('calificado') && !p.score);
+    calificados = allLeads.filter(p => (p.tipo_lead||'').toLowerCase().includes('calificado') || (p.score && parseInt(p.score) > 0));
+
     updateKPIs();
     renderLeads();
-    document.getElementById('sbLeadCount').textContent = allLeads.length;
+    renderLanding();
+    renderIntake();
+    updateIntakeKPIs();
+
+    document.getElementById('sbLeadCount').textContent    = allLeads.length;
+    document.getElementById('sbRapidoCount').textContent  = rapidos.length;
+    document.getElementById('sbIntakeCount').textContent  = calificados.length;
 
     // Health indicators
     document.getElementById('hAppsScript').className = 'health-dot live';
@@ -1097,6 +1195,135 @@ function removeCard(i) {
   allLeads.splice(i, 1);
   updateKPIs();
   renderLeads();
+}
+
+// ══════════════════════════════════
+// RENDER LANDING (form rápido)
+// ══════════════════════════════════
+function renderLanding() {
+  const search = (document.getElementById('searchLanding')?.value || '').toLowerCase();
+  const list   = document.getElementById('landingList');
+
+  // Leads rapidos = tipo_lead rapido OR no tienen score (son del form corto)
+  let data = allLeads.filter(p => {
+    const tl = (p.tipo_lead||'').toLowerCase();
+    return tl.includes('rapido') || (!tl.includes('calificado') && !(parseInt(p.score) > 0));
+  });
+
+  if (search) data = data.filter(p => ((p.nombre||'')+(p.email||'')+(p.proyecto||'')+(p.mensaje||'')).toLowerCase().includes(search));
+
+  // Update KPIs
+  const hoy = new Date();
+  const semana = data.filter(p => {
+    const f = new Date(p.fecha);
+    return !isNaN(f) && (hoy - f) < 7*24*3600*1000;
+  }).length;
+  document.getElementById('kpiRapidoTotal').textContent   = data.length;
+  document.getElementById('kpiRapidoWA').textContent      = data.filter(p => p.telefono).length;
+  document.getElementById('kpiRapidoSemana').textContent  = semana;
+  document.getElementById('kpiRapidoPend').textContent    = data.length; // todos pendientes hasta integrar CRM
+
+  if (!data.length) {
+    list.innerHTML = '<div class="state-msg"><div class="sm-icon">⚡</div>Sin leads de landing todavía.<br>Los leads del form corto aparecerán aquí cuando alguien llene el formulario en landing-sg.netlify.app</div>';
+    return;
+  }
+
+  list.className = 'lead-list';
+  list.innerHTML = data.map((p,i) => buildLandingCard(p,'l'+i)).join('');
+}
+
+function buildLandingCard(p, id) {
+  const name  = ((p.nombre||'') + ' ' + (p.apellido||'')).trim() || (p.nombre||'Sin nombre');
+  const fecha = (p.fecha||'—').toString().split(',')[0];
+  const wa    = p.telefono ? 'https://wa.me/' + (p.telefono).replace(/\D/g,'') : null;
+  const mail  = p.email ? 'mailto:' + p.email : null;
+  const etapa = p.proyecto || p.mensaje || '—';
+
+  return `
+<div class="lead-row" id="lc${id}">
+  <div class="lead-header" onclick="document.getElementById('lc${id}').classList.toggle('expanded')">
+    <div class="tier-badge" style="background:rgba(224,168,58,0.1);color:#e0a83a;border:0.5px solid rgba(224,168,58,0.25);">⚡</div>
+    <div>
+      <div class="lead-name">${name}</div>
+      <div class="lead-meta">${p.email||'—'} &nbsp;·&nbsp; Form rápido</div>
+    </div>
+    <div class="score-col">
+      <div class="score-num" style="color:var(--muted);">${etapa.substring(0,40)}${etapa.length>40?'...':''}</div>
+    </div>
+    <div><span class="tier-tag B">Lead frío</span></div>
+    <div class="lead-date">${fecha}<br><span class="expand-icon">▼</span></div>
+  </div>
+  <div class="lead-detail">
+    <div class="detail-grid" style="grid-template-columns:1fr 1fr;">
+      <div>
+        <div class="detail-section-title">// contacto</div>
+        ${drow('Nombre',  name)}
+        ${drow('Email',   p.email)}
+        ${drow('Tel / WA',p.telefono)}
+        ${drow('Fecha',   p.fecha)}
+        ${drow('Fuente',  p.source)}
+      </div>
+      <div>
+        <div class="detail-section-title">// proyecto</div>
+        ${drow('Etapa',   p.proyecto)}
+        ${drow('Mensaje', p.mensaje)}
+        ${drow('Tipo',    'Form rápido · landing_sg')}
+      </div>
+    </div>
+    <div class="action-row">
+      ${wa   ? `<a class="action-btn wa"   href="${wa}" target="_blank">↗ WhatsApp</a>`  : ''}
+      ${mail ? `<a class="action-btn mail" href="${mail}">↗ Email</a>` : ''}
+      <button class="action-btn" style="background:var(--steel);color:#fff;border:none;"
+        onclick="event.stopPropagation();document.getElementById('lc${id}').classList.remove('expanded')">— Cerrar</button>
+    </div>
+  </div>
+</div>`;
+}
+
+// ══════════════════════════════════
+// RENDER INTAKE (form 5 pasos)
+// ══════════════════════════════════
+let activeIntakeFilter = 'todos';
+
+function setIntakeFilter(f, btn) {
+  activeIntakeFilter = f;
+  document.querySelectorAll('#view-intake .filter-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  renderIntake();
+}
+
+function updateIntakeKPIs() {
+  const data = allLeads.filter(p => (p.tipo_lead||'').toLowerCase().includes('calificado') || (p.score && parseInt(p.score) > 0));
+  const countA = data.filter(p => tier(p)==='A').length;
+  const countB = data.filter(p => tier(p)==='B').length;
+  const scores = data.map(p => parseInt(p.score)||0);
+  const avg    = scores.length ? Math.round(scores.reduce((a,b)=>a+b,0)/scores.length) : 0;
+  document.getElementById('kpiIntakeTotal').textContent = data.length;
+  document.getElementById('kpiIntakeA').textContent     = countA;
+  document.getElementById('kpiIntakeB').textContent     = countB;
+  document.getElementById('kpiIntakeAvg').textContent   = avg;
+}
+
+function renderIntake() {
+  const search = (document.getElementById('searchIntake')?.value || '').toLowerCase();
+  const list   = document.getElementById('intakeList');
+
+  let data = allLeads.filter(p => (p.tipo_lead||'').toLowerCase().includes('calificado') || (p.score && parseInt(p.score) > 0));
+
+  if (activeIntakeFilter === 'A') data = data.filter(p => tier(p)==='A');
+  if (activeIntakeFilter === 'B') data = data.filter(p => tier(p)==='B');
+  if (activeIntakeFilter === 'C') data = data.filter(p => tier(p)==='C');
+  if (search) data = data.filter(p => ((p.nombre||'')+(p.email||'')).toLowerCase().includes(search));
+
+  data.sort((a,b) => (parseInt(b.score)||0) - (parseInt(a.score)||0));
+
+  if (!data.length) {
+    list.innerHTML = '<div class="state-msg"><div class="sm-icon">◉</div>Sin intakes para este filtro.<br>Los leads del formulario de 5 pasos (form-sg.netlify.app) aparecerán aquí con su score completo.</div>';
+    return;
+  }
+
+  list.className = 'lead-list';
+  list.innerHTML = data.map((p,i) => buildCard(p,'i'+i)).join('');
 }
 
 // ══════════════════════════════════
